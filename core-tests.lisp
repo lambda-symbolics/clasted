@@ -66,6 +66,9 @@
       (test-check (= 2 (length (plan-edits plan))))
       (setf (char (plan-preview plan) 0) #\x)
       (test-check (string= (plan-preview plan) "aλ!"))
+      (test-check (string= "aλ!"
+                          (plan-preview (make-edit-plan :snapshot snapshot :edits (plan-edits plan)
+                                                       :maximum-bytes 4))))
       (test-error ':preview-limit
                   (lambda () (make-edit-plan :snapshot snapshot :edits (plan-edits plan)
                                              :maximum-bytes 3)))
@@ -78,7 +81,8 @@
                                        :edits                   (list (make-edit :start 4 :end 4 :replacement "!"))))))
     (test-check (string= ""
                         (plan-preview (make-edit-plan :snapshot snapshot
-                                       :edits                   (list (make-edit :start 0 :end 4 :replacement ""))))))
+                                       :maximum-bytes 0
+                                       :edits (list (make-edit :start 0 :end 4 :replacement ""))))))
     (dolist (spans '(((0 3) (2 4)) ((0 4) (1 2)) ((1 1) (1 1)) ((1 3) (1 3))
                      ((1 3) (1 1)) ((1 3) (2 2))))
       (test-error ':overlapping-edits
