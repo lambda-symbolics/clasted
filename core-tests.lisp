@@ -91,13 +91,19 @@
                              :edits                  (list (make-edit :start 4 :end 5 :replacement "x")))))
     (test-error ':source-limit
                 (lambda () (make-snapshot :file "f" :revision "r" :text "é" :maximum-bytes 1)))
+    (test-error ':source-limit
+                (lambda () (make-snapshot :file "f" :revision "r" :text "ab" :maximum-bytes 1)))
     (test-error ':invalid-text
                 (lambda () (make-snapshot :file "f" :revision "r" :text nil)))
     (test-error ':invalid-snapshot
                 (lambda () (make-snapshot :file "" :revision "r" :text "")))
     (test-check (not (string= (identity-digest "a" "bc") (identity-digest "ab" "c")))))
   (let* ((text     "aé→😀")
-         (snapshot (make-snapshot :file "unicode" :revision "r" :text text)))
+         (snapshot (make-snapshot :file "unicode" :revision "r" :text text :maximum-bytes 10)))
+    (test-check (string= (snapshot-id snapshot)
+                        "fc1d5dd1d6c1bf54fdf106807adc88f1599438a0db8a37e286602550e25a25df"))
+    (test-error ':source-limit
+                (lambda () (make-snapshot :file "unicode" :revision "r" :text text :maximum-bytes 9)))
     (loop for start in '(0 1 3 6 10) for index from 0
           do (let ((match (make-structural-match :snapshot snapshot :query-id "Q"
                                                :start-byte start :end-byte start :text "")))

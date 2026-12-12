@@ -14,21 +14,26 @@
   "Signal a structured failure without source or process output in its report."
   (error 'structural-error :code code))
 
-(defun utf8 (text)
-  "Encode Unicode scalar TEXT as UTF-8, rejecting surrogate code points."
+(defun utf8 (text &optional maximum-source-bytes)
+  "Validate scalar TEXT and return its UTF-8 bytes within any source bound."
   (unless (and (stringp text)
                (every (lambda (character)
                         (let ((code (char-code character)))
                           (and (<= code #x10ffff) (not (<= #xd800 code #xdfff)))))
                       text))
     (fail ':invalid-text))
-  (babel:string-to-octets text :encoding :utf-8))
+  (when (and maximum-source-bytes (> (length text) maximum-source-bytes))
+    (fail ':source-limit))
+  (let ((bytes (babel:string-to-octets text :encoding :utf-8)))
+    (when (and maximum-source-bytes (> (length bytes) maximum-source-bytes))
+      (fail ':source-limit))
+    bytes))
 
 (defun identity-digest (&rest fields)
-  "Hash length-framed UTF-8 string FIELDS, independent of Lisp print settings."
+  "Hash length-framed UTF-8 strings or already encoded UTF-8 octets."
   (let ((state (ironclad:make-digest ':sha256)))
     (dolist (field fields)
-      (let* ((bytes  (utf8 field))
+      (let* ((bytes  (if (typep field '(vector (unsigned-byte 8))) field (utf8 field)))
              (prefix (utf8 (format nil "~D:" (length bytes)))))
         (ironclad:update-digest state prefix)
         (ironclad:update-digest state bytes)))
@@ -48,10 +53,9 @@
   (unless (and (stringp file) (plusp (length file)) (stringp revision)
                (integerp maximum-bytes) (<= 0 maximum-bytes))
     (fail ':invalid-snapshot))
-  (let* ((bytes      (utf8 text))
+  (let* ((bytes      (utf8 text maximum-bytes))
          (boundaries (make-array (1+ (length text)) :element-type 'integer))
          (offset     0))
-    (when (> (length bytes) maximum-bytes) (fail ':source-limit))
     (setf (aref boundaries 0) 0)
     (loop for character across text for index from 1
           for code = (char-code character)
@@ -64,7 +68,7 @@
                                 (t
                                  4)))
              (setf (aref boundaries index) offset))
-    (%snapshot :id (identity-digest file revision text)
+    (%snapshot :id (identity-digest file revision bytes)
                :file (copy-seq file) :revision (copy-seq revision)
                :text (copy-seq text) :boundaries boundaries)))
 
