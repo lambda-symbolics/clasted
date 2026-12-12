@@ -164,7 +164,9 @@ but no oversized stream is loaded into Lisp. Returns stdout, stderr, exit code."
                     :maximum-depth             32
                     :maximum-nodes             (* 128 (1+ (backend--match-limit backend)))
                     :maximum-string-characters (backend--output-limit backend)
-                    :maximum-array-elements    (backend--match-limit backend)
+                    ;; Argo applies this to capture arrays too. Keep the default
+                    ;; array budget for small queries and cap results below.
+                    :maximum-array-elements    (max 10000 (backend--match-limit backend))
                     :maximum-number-characters 32))
                 (argo:json-limit-exceeded () (fail ':result-limit))
                 (argo:json-error () (fail ':backend-contract)))))

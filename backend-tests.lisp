@@ -13,6 +13,23 @@
              (declare (ignore command input maximum-output-bytes timeout cancelled-p))
              (values output errors code))))
 
+(defun run-match-limit-tests ()
+  "Count top-level matches independently of nested capture metadata."
+  (let* ((snapshot (make-snapshot :file "f.js" :revision "r" :text "f(a,b)"))
+         (record   "{\"file\":\"STDIN\",\"language\":\"JavaScript\",\"text\":\"f(a,b)\",
+                     \"range\":{\"start\":{\"line\":0,\"column\":0},\"end\":{\"line\":0,\"column\":6},
+                              \"byteOffset\":{\"start\":0,\"end\":6}},
+                     \"metaVariables\":{\"variables\":[\"A\",\"B\"]},
+                     \"replacementOffsets\":{\"start\":0,\"end\":6},\"replacement\":\"g(b,a)\"}")
+         (one      (fixture-backend (format nil "[~A]" record) :maximum-matches 1))
+         (two      (fixture-backend (format nil "[~A,~A]" record record) :maximum-matches 1)))
+    (test-check (= 1 (length (query one snapshot :language "javascript" :pattern "f($A,$B)"))))
+    (test-check (string= "g(b,a)"
+                        (plan-preview (rewrite one snapshot :language "javascript"
+                                               :pattern "f($A,$B)" :replacement "g($B,$A)"))))
+    (test-error ':result-limit
+                (lambda () (query two snapshot :language "javascript" :pattern "f($A,$B)")))))
+
 (defun run-real-backend-tests ()
   "Exercise real ast-grep syntax, Unicode, rewrite ranges and failure paths."
   (let* ((program  (backend-test-program))
@@ -181,6 +198,7 @@
   "Run core plus real/injected backend and process-lifecycle checks."
   (let ((*test-checks* 0))
     (run-core-tests)
+    (run-match-limit-tests)
     (run-real-backend-tests)
     (run-runner-lifecycle-tests)
     (format t "clasted core + ast-grep: ~D checks passed.~%" *test-checks*)

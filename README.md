@@ -68,7 +68,8 @@ Nested matches are valid query results; nested replacements fail with
 Constructor options are `:maximum-output-bytes` (8 MiB per stream),
 `:maximum-matches` (10,000), `:maximum-preview-bytes` (16 MiB), `:timeout`
 (30 seconds), `:cancelled-p`, and `:runner`. Language, pattern and template are
-individually bounded to 64 KiB UTF-8. Structural JSON limits bound depth, nodes,
+individually bounded to 64 KiB UTF-8. `:maximum-matches` counts top-level results,
+not elements of nested capture arrays. Structural JSON limits bound depth, nodes,
 arrays, strings and numbers during parsing.
 
 An injected runner has this contract:
@@ -99,8 +100,8 @@ Set `CLASTED_AST_GREP` to a real executable and run
 A missing executable fails this suite. Tests cover real JavaScript, Python and
 Rust queries/rewrites, multibyte/astral Unicode, CRLF, empty rewrites, nested
 matches, option-like templates, malformed queries, invalid languages and result
-bounds. Injected contract tests mutate captured real-backend JSON rather than
-inventing an unrelated response format. POSIX hosts additionally exercise real
+bounds. Injected tests use both mutated real-backend JSON and a minimal fixture
+for nested capture arrays. POSIX hosts additionally exercise real
 process timeout, cancellation, stderr limits and nonlocal unwind cleanup.
 
 Inspected upstream on 2026-10-05:
